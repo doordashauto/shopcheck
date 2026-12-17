@@ -1,7 +1,7 @@
 {
   "name": "shopcheck-ge-backend",
   "version": "1.0.0",
-  "description": "Backend API for SHOPCHECK.GE - Georgian Trust & Business Directory",
+  "description": "Backend API and Frontend for SHOPCHECK.GE - Georgian Trust & Business Directory",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

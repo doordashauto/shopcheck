@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHOPCHECK.GE — ნდობა, რომელიც მოწმდება</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #0d9488;
+      --border: #e2e8f0;
+      --badge-bg: #dcfce7;
+      --badge-text: #166534;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 18px 24px; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+    .nav { display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; color: var(--primary); }
+    .hero { text-align: center; padding: 56px 20px 36px; }
+    .hero h1 { font-size: 32px; margin-bottom: 10px; }
+    .hero p { color: var(--muted); font-size: 16px; margin-bottom: 24px; }
+    .search-box { display: flex; gap: 10px; max-width: 620px; margin: 0 auto; }
+    .search-box input, .search-box select {
+      padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff;
+    }
+    .search-box input { flex: 1; }
+    button {
+      background: var(--primary); color: #fff; border: none; padding: 12px 20px;
+      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; margin: 28px 0 48px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .card h3 { font-size: 18px; }
+    .badge {
+      background: var(--badge-bg); color: var(--badge-text); font-size: 12px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .meta { color: var(--muted); font-size: 13px; }
+    .score { font-weight: 700; color: #b45309; font-size: 14px; }
+    .status-banner {
+      background: #fef3c7; color: #92400e; padding: 10px 14px; border-radius: 10px;
+      font-size: 13px; margin-bottom: 16px; display: none;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal {
+      background: #fff; border-radius: 14px; padding: 24px; width: 100%; max-width: 460px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal input, .modal select, .modal textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0 40px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="logo">SHOPCHECK.GE</div>
+      <button onclick="openAddModal()">+ კომპანიის დამატება</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>ნდობა, რომელიც მოწმდება</h1>
+      <p>შეამოწმე მაღაზია, სერვისი ან კომპანია მანამ, სანამ ფულს გადაიხდი</p>
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="კომპანიის სახელი ან ვებსაიტი..." />
+        <select id="categorySelect">
+          <option value="">ყველა კატეგორია</option>
+          <option value="მაღაზიები">მაღაზიები</option>
+          <option value="რესტორნები">რესტორნები</option>
+          <option value="სერვისები">სერვისები</option>
+          <option value="კომპანიები">კომპანიები</option>
+        </select>
+        <button onclick="loadBusinesses()">ძებნა</button>
+      </div>
+    </section>
+
+    <div id="dbWarning" class="status-banner"></div>
+    <div id="businessList" class="grid"></div>
+  </main>
+
+  <!-- კომპანიის დამატების მოდალი -->
+  <div id="addModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>ახალი კომპანიის დამატება</h3>
+      <input id="bName" type="text" placeholder="კომპანიის სახელი *" required />
+      <select id="bCategory">
+        <option value="მაღაზიები">მაღაზიები</option>
+        <option value="რესტორნები">რესტორნები</option>
+        <option value="სერვისები">სერვისები</option>
+        <option value="კომპანიები">კომპანიები</option>
+      </select>
+      <input id="bWebsite" type="text" placeholder="ვებსაიტი (მაგ. example.ge)" />
+      <textarea id="bDesc" rows="3" placeholder="მოკლე აღწერა"></textarea>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeAddModal()">გაუქმება</button>
+        <button onclick="addBusiness()">დამატება</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- შეფასების დამატების მოდალი -->
+  <div id="reviewModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="reviewTitle">შეფასების დამატება</h3>
+      <input id="rAuthor" type="text" placeholder="თქვენი სახელი *" />
+      <select id="rRating">
+        <option value="5">5 / 5 — ძალიან კარგი</option>
+        <option value="4">4 / 5 — კარგი</option>
+        <option value="3">3 / 5 — ნორმალური</option>
+        <option value="2">2 / 5 — სუსტი</option>
+        <option value="1">1 / 5 — ცუდი</option>
+      </select>
+      <textarea id="rComment" rows="3" placeholder="თქვენი გამოცდილება..."></textarea>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeReviewModal()">გაუქმება</button>
+        <button onclick="submitReview()">შეფასების გაგზავნა</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>© 2026 SHOPCHECK.GE — Georgian Trust & Business Directory</footer>
+
+  <script>
+    let currentBusinessId = null;
+
+    async function loadBusinesses() {
+      const q = document.getElementById('searchInput').value.trim();
+      const category = document.getElementById('categorySelect').value;
+      const params = new URLSearchParams();
+      if (q) params.append('q', q);
+      if (category) params.append('category', category);
+
+      const res = await fetch('/api/businesses?' + params.toString());
+      const json = await res.json();
+      const warn = document.getElementById('dbWarning');
+      if (json.note) {
+        warn.style.display = 'block';
+        warn.textContent = 'ყურადღება: PostgreSQL ბაზა ჯერ არ არის მიბმული Railway-ში (DATABASE_URL).';
+      } else {
+        warn.style.display = 'none';
+      }
+
+      const list = document.getElementById('businessList');
+      list.innerHTML = '';
+
+      if (!json.data || json.data.length === 0) {
+        list.innerHTML = '<p style="color:#64748b;grid-column:1/-1;text-align:center;">კომპანიები ჯერ არ არის დამატებული.</p>';
+        return;
+      }
+
+      json.data.forEach(b => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-top">
+            <h3>${b.name}</h3>
+            ${b.verified ? '<span class="badge">გადამოწმებული</span>' : ''}
+          </div>
+          <div class="meta">${b.category}${b.website ? ' • ' + b.website : ''}</div>
+          <p style="font-size:14px;color:#334155;">${b.description || ''}</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;">
+            <span class="score">★ ${b.trust_score || '0.0'}</span>
+            <button class="btn-outline" style="padding:6px 12px;font-size:13px;" onclick="openReviewModal(${b.id}, '${b.name.replace(/'/g, "\\'")}')">შეფასება</button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openAddModal() { document.getElementById('addModal').style.display = 'flex'; }
+    function closeAddModal() { document.getElementById('addModal').style.display = 'none'; }
+
+    async function addBusiness() {
+      const name = document.getElementById('bName').value.trim();
+      const category = document.getElementById('bCategory').value;
+      const website = document.getElementById('bWebsite').value.trim();
+      const description = document.getElementById('bDesc').value.trim();
+
+      if (!name) return alert('შეიყვანეთ კომპანიის სახელი');
+
+      const res = await fetch('/api/businesses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, category, website, description }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'შეცდომა');
+
+      document.getElementById('bName').value = '';
+      document.getElementById('bWebsite').value = '';
+      document.getElementById('bDesc').value = '';
+      closeAddModal();
+      loadBusinesses();
+    }
+
+    function openReviewModal(id, name) {
+      currentBusinessId = id;
+      document.getElementById('reviewTitle').textContent = 'შეფასება: ' + name;
+      document.getElementById('reviewModal').style.display = 'flex';
+    }
+    function closeReviewModal() {
+      currentBusinessId = null;
+      document.getElementById('reviewModal').style.display = 'none';
+    }
+
+    async function submitReview() {
+      const author_name = document.getElementById('rAuthor').value.trim();
+      const rating = Number(document.getElementById('rRating').value);
+      const comment = document.getElementById('rComment').value.trim();
+
+      if (!author_name) return alert('შეიყვანეთ თქვენი სახელი');
+
+      const res = await fetch(`/api/businesses/${currentBusinessId}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author_name, rating, comment }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'შეცდომა');
+
+      document.getElementById('rAuthor').value = '';
+      document.getElementById('rComment').value = '';
+      closeReviewModal();
+      loadBusinesses();
+    }
+
+    document.getElementById('searchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadBusinesses();
+    });
+
+    loadBusinesses();
+  </script>
+</body>
+</html>

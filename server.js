@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -8,19 +9,26 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+  })
+);
 app.use(cors());
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 // PostgreSQL კავშირი (Railway ავტომატურად იძლევა DATABASE_URL-ს)
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
-});
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+    })
+  : null;
 
 // ბაზის საწყისი ცხრილების შექმნა გაშვებისას
 async function initDB() {
-  if (!process.env.DATABASE_URL) {
+  if (!pool) {
     console.warn('DATABASE_URL ar aris mititebuli — mushaobs u-bazod (demo rejimshi).');
     return;
   }
@@ -56,22 +64,16 @@ async function initDB() {
   }
 }
 
-// მთავარი გვერდი / სტატუსი
-app.get('/', (req, res) => {
-  res.json({
-    service: 'SHOPCHECK.GE API',
-    status: 'online',
-    timestamp: new Date().toISOString(),
-  });
-});
-
 // Healthcheck Railway-სთვის
 app.get('/health', async (req, res) => {
   try {
-    if (process.env.DATABASE_URL) {
+    if (pool) {
       await pool.query('SELECT 1');
     }
-    res.status(200).json({ status: 'ok', database: process.env.DATABASE_URL ? 'connected' : 'not_configured' });
+    res.status(200).json({
+      status: 'ok',
+      database: pool ? 'connected' : 'not_configured',
+    });
   } catch (err) {
     res.status(500).json({ status: 'error', error: err.message });
   }
@@ -81,7 +83,7 @@ app.get('/health', async (req, res) => {
 app.get('/api/businesses', async (req, res) => {
   const { q, category } = req.query;
 
-  if (!process.env.DATABASE_URL) {
+  if (!pool) {
     return res.json({ data: [], note: 'DATABASE_URL ar aris dakavshirebuli' });
   }
 
@@ -112,6 +114,9 @@ app.get('/api/businesses', async (req, res) => {
 // კონკრეტული კომპანია და მისი შეფასებები
 app.get('/api/businesses/:id', async (req, res) => {
   const { id } = req.params;
+  if (!pool) {
+    return res.status(503).json({ error: 'Baza ar aris dakavshirebuli' });
+  }
 
   try {
     const businessRes = await pool.query('SELECT * FROM businesses WHERE id = $1', [id]);
@@ -141,6 +146,9 @@ app.post('/api/businesses', async (req, res) => {
   if (!name || !category) {
     return res.status(400).json({ error: 'name da category savaldebuloa' });
   }
+  if (!pool) {
+    return res.status(503).json({ error: 'Baza ar aris dakavshirebuli (daamate PostgreSQL Railway-shi)' });
+  }
 
   try {
     const result = await pool.query(
@@ -164,13 +172,16 @@ app.post('/api/businesses/:id/reviews', async (req, res) => {
   if (!author_name || !rating || rating < 1 || rating > 5) {
     return res.status(400).json({ error: 'author_name da rating (1-5) savaldebuloa' });
   }
+  if (!pool) {
+    return res.status(503).json({ error: 'Baza ar aris dakavshirebuli' });
+  }
 
   try {
     const reviewRes = await pool.query(
       `INSERT INTO reviews (business_id, author_name, rating, comment)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [id, author_name.trim(), rating, comment || null]
+      [id, author_name.trim(), Number(rating), comment || null]
     );
 
     await pool.query(
@@ -185,6 +196,11 @@ app.post('/api/businesses/:id/reviews', async (req, res) => {
     console.error(err);
     res.status(500).json({ error: 'Shefasebis damateba ver moxerxda' });
   }
+});
+
+// ყველა სხვა მარშრუტზე მთავარი HTML გვერდის დაბრუნება
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // სერვერის გაშვება
