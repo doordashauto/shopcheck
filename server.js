@@ -17,12 +17,27 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ═══════════════════════════════════════════════════════════
+//  FIX 1: Pool configuration — timeout + SSL always on
+// ═══════════════════════════════════════════════════════════
 const pool = process.env.DATABASE_URL
   ? new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+      ssl: { rejectUnauthorized: false },          // ← always enable SSL for Railway
+      connectionTimeoutMillis: 5000,                // ← 5s timeout instead of hanging forever
+      idleTimeoutMillis: 30000,
+      max: 10,
     })
   : null;
+
+// ═══════════════════════════════════════════════════════════
+//  FIX 2: Pool error handler — prevents uncaught crash
+// ═══════════════════════════════════════════════════════════
+if (pool) {
+  pool.on('error', (err) => {
+    console.error('Unexpected PostgreSQL pool error:', err.message);
+  });
+}
 
 async function initDB() {
   if (!pool) {
