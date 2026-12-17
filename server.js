@@ -1,5 +1,4 @@
 require('dotenv').config();
-const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -8,40 +7,21 @@ const { Pool } = require('pg');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(
-  helmet({
-    contentSecurityPolicy: false,
-  })
-);
+// Middleware
+app.use(helmet());
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json());
 
-// ═══════════════════════════════════════════════════════════
-//  FIX 1: Pool configuration — timeout + SSL always on
-// ═══════════════════════════════════════════════════════════
-const pool = process.env.DATABASE_URL
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },          // ← always enable SSL for Railway
-      connectionTimeoutMillis: 5000,                // ← 5s timeout instead of hanging forever
-      idleTimeoutMillis: 30000,
-      max: 10,
-    })
-  : null;
+// PostgreSQL კავშირი (Railway ავტომატურად იძლევა DATABASE_URL-ს)
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+});
 
-// ═══════════════════════════════════════════════════════════
-//  FIX 2: Pool error handler — prevents uncaught crash
-// ═══════════════════════════════════════════════════════════
-if (pool) {
-  pool.on('error', (err) => {
-    console.error('Unexpected PostgreSQL pool error:', err.message);
-  });
-}
-
+// ბაზის საწყისი ცხრილების შექმნა გაშვებისას
 async function initDB() {
-  if (!pool) {
-    console.warn('DATABASE_URL is not set — running without database.');
+  if (!process.env.DATABASE_URL) {
+    console.warn('DATABASE_URL ar aris mititebuli — mushaobs u-bazod (demo rejimshi).');
     return;
   }
 
@@ -52,20 +32,11 @@ async function initDB() {
         name VARCHAR(255) NOT NULL,
         category VARCHAR(100) NOT NULL,
         website VARCHAR(255),
-        phone VARCHAR(100),
         description TEXT,
-        verification_level VARCHAR(50) DEFAULT 'unverified',
         verified BOOLEAN DEFAULT FALSE,
         trust_score NUMERIC(3,1) DEFAULT 0.0,
-        reviews_count INTEGER DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
-    `);
-
-    await pool.query(`
-      ALTER TABLE businesses ADD COLUMN IF NOT EXISTS phone VARCHAR(100);
-      ALTER TABLE businesses ADD COLUMN IF NOT EXISTS verification_level VARCHAR(50) DEFAULT 'unverified';
-      ALTER TABLE businesses ADD COLUMN IF NOT EXISTS reviews_count INTEGER DEFAULT 0;
     `);
 
     await pool.query(`
@@ -73,131 +44,79 @@ async function initDB() {
         id SERIAL PRIMARY KEY,
         business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
         author_name VARCHAR(150) NOT NULL,
-        experience_type VARCHAR(50) DEFAULT 'purchase',
         rating INTEGER CHECK (rating >= 1 AND rating <= 5),
         comment TEXT,
-        company_reply TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
 
-    await pool.query(`
-      ALTER TABLE reviews ADD COLUMN IF NOT EXISTS experience_type VARCHAR(50) DEFAULT 'purchase';
-      ALTER TABLE reviews ADD COLUMN IF NOT EXISTS company_reply TEXT;
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS verification_requests (
-        id SERIAL PRIMARY KEY,
-        business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
-        contact_name VARCHAR(150) NOT NULL,
-        contact_email VARCHAR(200) NOT NULL,
-        tax_or_reg_info VARCHAR(200),
-        notes TEXT,
-        status VARCHAR(40) DEFAULT 'pending',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-
-    console.log('SHOPCHECK PostgreSQL tables ready.');
+    console.log('PostgreSQL cxrilebi mzad aris.');
   } catch (err) {
-    console.error('DB init error:', err.message);
+    console.error('Bazis inicializaciis shecdoma:', err.message);
   }
 }
 
-function normalizeUrl(url) {
-  if (!url) return null;
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
+// მთავარი გვერდი / სტატუსი
+app.get('/', (req, res) => {
+  res.json({
+    service: 'SHOPCHECK.GE API',
+    status: 'online',
+    timestamp: new Date().toISOString(),
+  });
+});
 
-async function recalculateBusinessStats(client, businessId) {
-  const stats = await client.query(
-    `SELECT
-       COUNT(*)::int AS cnt,
-       COALESCE(ROUND(AVG(rating)::numeric, 1), 0.0) AS avg_score
-     FROM reviews
-     WHERE business_id = $1`,
-    [businessId]
-  );
-
-  const cnt = stats.rows[0].cnt;
-  const avgScore = stats.rows[0].avg_score;
-
-  await client.query(
-    `UPDATE businesses
-     SET trust_score = $1, reviews_count = $2
-     WHERE id = $3`,
-    [avgScore, cnt, businessId]
-  );
-}
-
+// Healthcheck Railway-სთვის
 app.get('/health', async (req, res) => {
   try {
-    if (pool) {
+    if (process.env.DATABASE_URL) {
       await pool.query('SELECT 1');
     }
-    res.status(200).json({
-      status: 'ok',
-      database: pool ? 'connected' : 'not_configured',
-    });
+    res.status(200).json({ status: 'ok', database: process.env.DATABASE_URL ? 'connected' : 'not_configured' });
   } catch (err) {
     res.status(500).json({ status: 'error', error: err.message });
   }
 });
 
-// List & search businesses
+// კომპანიების სია და ძებნა (?q=...&category=...)
 app.get('/api/businesses', async (req, res) => {
-  const { q, category, verifiedOnly } = req.query;
+  const { q, category } = req.query;
 
-  if (!pool) {
-    return res.json({ data: [], note: 'DATABASE_URL not configured' });
+  if (!process.env.DATABASE_URL) {
+    return res.json({ data: [], note: 'DATABASE_URL ar aris dakavshirebuli' });
   }
 
   try {
     let query = 'SELECT * FROM businesses WHERE 1=1';
     const params = [];
 
-    if (q && q.trim()) {
-      params.push(`%${q.trim()}%`);
-      query += ` AND (name ILIKE $${params.length} OR COALESCE(website, '') ILIKE $${params.length} OR COALESCE(description, '') ILIKE $${params.length})`;
+    if (q) {
+      params.push(`%${q}%`);
+      query += ` AND (name ILIKE $${params.length} OR website ILIKE $${params.length})`;
     }
 
-    if (category && category.trim()) {
-      params.push(category.trim());
+    if (category) {
+      params.push(category);
       query += ` AND category = $${params.length}`;
     }
 
-    if (verifiedOnly === 'true') {
-      query += ` AND verified = TRUE`;
-    }
-
-    query += ` ORDER BY verified DESC, trust_score DESC, reviews_count DESC, created_at DESC`;
+    query += ' ORDER BY verified DESC, trust_score DESC, created_at DESC';
 
     const result = await pool.query(query, params);
     res.json({ data: result.rows });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to fetch businesses' });
+    res.status(500).json({ error: 'Serveris shecdoma monacemebis migebisas' });
   }
 });
 
-// Single business + reviews
+// კონკრეტული კომპანია და მისი შეფასებები
 app.get('/api/businesses/:id', async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({ error: 'Invalid business id' });
-  }
-  if (!pool) {
-    return res.status(503).json({ error: 'Database not connected' });
-  }
+  const { id } = req.params;
 
   try {
     const businessRes = await pool.query('SELECT * FROM businesses WHERE id = $1', [id]);
     if (businessRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
+      return res.status(404).json({ error: 'Kompania ver moidzebna' });
     }
 
     const reviewsRes = await pool.query(
@@ -211,164 +130,65 @@ app.get('/api/businesses/:id', async (req, res) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to fetch business details' });
+    res.status(500).json({ error: 'Serveris shecdoma' });
   }
 });
 
-// Create business
+// ახალი კომპანიის დამატება
 app.post('/api/businesses', async (req, res) => {
-  const { name, category, website, phone, description } = req.body;
+  const { name, category, website, description } = req.body;
 
-  if (!name || !String(name).trim() || !category || !String(category).trim()) {
-    return res.status(400).json({ error: 'Name and category are required' });
-  }
-  if (!pool) {
-    return res.status(503).json({
-      error: 'Database is not connected in Railway. Add PostgreSQL and set DATABASE_URL.',
-    });
+  if (!name || !category) {
+    return res.status(400).json({ error: 'name da category savaldebuloa' });
   }
 
   try {
-    const cleanName = String(name).trim();
-    const cleanCategory = String(category).trim();
-    const cleanWebsite = normalizeUrl(website);
-    const cleanPhone = phone && String(phone).trim() ? String(phone).trim() : null;
-    const cleanDesc = description && String(description).trim() ? String(description).trim() : null;
-
-    const existing = await pool.query(
-      `SELECT * FROM businesses WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-      [cleanName]
-    );
-    if (existing.rows.length > 0) {
-      return res.status(409).json({
-        error: 'ეს კომპანია უკვე დამატებულია ბაზაში.',
-        existingId: existing.rows[0].id,
-      });
-    }
-
     const result = await pool.query(
-      `INSERT INTO businesses (name, category, website, phone, description, verification_level, verified)
-       VALUES ($1, $2, $3, $4, $5, 'unverified', FALSE)
+      `INSERT INTO businesses (name, category, website, description)
+       VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [cleanName, cleanCategory, cleanWebsite, cleanPhone, cleanDesc]
+      [name.trim(), category.trim(), website || null, description || null]
     );
-
     res.status(201).json({ data: result.rows[0] });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to create business' });
+    res.status(500).json({ error: 'Kompaniis damateba ver moxerxda' });
   }
 });
 
-// Add review & update stats inside a transaction
+// შეფასების დამატება და trust_score-ის განახლება
 app.post('/api/businesses/:id/reviews', async (req, res) => {
-  const id = Number(req.params.id);
-  const { author_name, experience_type, rating, comment } = req.body;
-  const numRating = Number(rating);
+  const { id } = req.params;
+  const { author_name, rating, comment } = req.body;
 
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({ error: 'Invalid business id' });
-  }
-  if (!author_name || !String(author_name).trim()) {
-    return res.status(400).json({ error: 'Author name is required' });
-  }
-  if (!Number.isInteger(numRating) || numRating < 1 || numRating > 5) {
-    return res.status(400).json({ error: 'Rating must be between 1 and 5' });
-  }
-  if (!pool) {
-    return res.status(503).json({ error: 'Database is not connected' });
-  }
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-
-    const bizCheck = await client.query('SELECT id FROM businesses WHERE id = $1 FOR UPDATE', [id]);
-    if (bizCheck.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Business not found' });
-    }
-
-    const allowedExp = ['purchase', 'service', 'delivery', 'support', 'other'];
-    const exp = allowedExp.includes(experience_type) ? experience_type : 'purchase';
-
-    const reviewRes = await client.query(
-      `INSERT INTO reviews (business_id, author_name, experience_type, rating, comment)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [
-        id,
-        String(author_name).trim(),
-        exp,
-        numRating,
-        comment && String(comment).trim() ? String(comment).trim() : null,
-      ]
-    );
-
-    await recalculateBusinessStats(client, id);
-
-    const updatedBiz = await client.query('SELECT * FROM businesses WHERE id = $1', [id]);
-    await client.query('COMMIT');
-
-    res.status(201).json({
-      data: reviewRes.rows[0],
-      business: updatedBiz.rows[0],
-    });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    console.error(err);
-    res.status(500).json({ error: 'Failed to add review' });
-  } finally {
-    client.release();
-  }
-});
-
-// Company verification request (monetization / trust onboarding flow)
-app.post('/api/businesses/:id/verify-request', async (req, res) => {
-  const id = Number(req.params.id);
-  const { contact_name, contact_email, tax_or_reg_info, notes } = req.body;
-
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({ error: 'Invalid business id' });
-  }
-  if (!contact_name || !String(contact_name).trim() || !contact_email || !String(contact_email).trim()) {
-    return res.status(400).json({ error: 'Contact name and email are required' });
-  }
-  if (!pool) {
-    return res.status(503).json({ error: 'Database is not connected' });
+  if (!author_name || !rating || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'author_name da rating (1-5) savaldebuloa' });
   }
 
   try {
-    const bizRes = await pool.query('SELECT id FROM businesses WHERE id = $1', [id]);
-    if (bizRes.rows.length === 0) {
-      return res.status(404).json({ error: 'Business not found' });
-    }
-
-    const reqRes = await pool.query(
-      `INSERT INTO verification_requests (business_id, contact_name, contact_email, tax_or_reg_info, notes)
-       VALUES ($1, $2, $3, $4, $5)
+    const reviewRes = await pool.query(
+      `INSERT INTO reviews (business_id, author_name, rating, comment)
+       VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [
-        id,
-        String(contact_name).trim(),
-        String(contact_email).trim(),
-        tax_or_reg_info && String(tax_or_reg_info).trim() ? String(tax_or_reg_info).trim() : null,
-        notes && String(notes).trim() ? String(notes).trim() : null,
-      ]
+      [id, author_name.trim(), rating, comment || null]
     );
 
-    res.status(201).json({ data: reqRes.rows[0] });
+    await pool.query(
+      `UPDATE businesses
+       SET trust_score = (SELECT ROUND(AVG(rating)::numeric, 1) FROM reviews WHERE business_id = $1)
+       WHERE id = $1`,
+      [id]
+    );
+
+    res.status(201).json({ data: reviewRes.rows[0] });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to submit verification request' });
+    res.status(500).json({ error: 'Shefasebis damateba ver moxerxda' });
   }
 });
 
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
+// სერვერის გაშვება
 app.listen(PORT, '0.0.0.0', async () => {
-  console.log(`SHOPCHECK.GE server running on port ${PORT}`);
+  console.log(`SHOPCHECK.GE backend gaeshva portze: ${PORT}`);
   await initDB();
 });
