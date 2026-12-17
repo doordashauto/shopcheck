@@ -6,246 +6,565 @@
   <title>SHOPCHECK.GE — ნდობა, რომელიც მოწმდება</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #0f766e;
-      --primary-hover: #0d9488;
-      --border: #e2e8f0;
-      --badge-bg: #dcfce7;
-      --badge-text: #166534;
+      --bg: #0b1017;
+      --surface: #121a24;
+      --surface-2: #182230;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --border: #243244;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-text: #fbbf24;
+      --ok-bg: rgba(16, 185, 129, 0.16);
+      --ok-text: #34d399;
+      --err-bg: rgba(239, 68, 68, 0.16);
+      --err-text: #f87171;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); line-height: 1.5; }
-    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 18px 24px; }
-    .container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
-    .nav { display: flex; justify-content: space-between; align-items: center; }
-    .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; color: var(--primary); }
-    .hero { text-align: center; padding: 56px 20px 36px; }
-    .hero h1 { font-size: 32px; margin-bottom: 10px; }
-    .hero p { color: var(--muted); font-size: 16px; margin-bottom: 24px; }
-    .search-box { display: flex; gap: 10px; max-width: 620px; margin: 0 auto; }
-    .search-box input, .search-box select {
-      padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; background: #fff;
+    body { background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+    header {
+      background: rgba(18, 26, 36, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
     }
-    .search-box input { flex: 1; }
-    button {
-      background: var(--primary); color: #fff; border: none; padding: 12px 20px;
-      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+    .nav { display: flex; justify-content: space-between; align-items: center; height: 64px; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: grid; place-items: center; font-weight: 900; color: #061018; font-size: 16px;
     }
-    button:hover { background: var(--primary-hover); }
-    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; margin: 28px 0 48px; }
+    .brand-title { font-weight: 800; font-size: 18px; letter-spacing: -0.4px; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: block; margin-top: -4px; }
+
+    .btn {
+      background: var(--accent); color: #05110d; border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { background: var(--accent-hover); color: #fff; }
+    .btn-ghost {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    .hero { padding: 44px 0 28px; text-align: center; }
+    .hero h1 { font-size: 34px; font-weight: 800; margin-bottom: 8px; }
+    .hero p { color: var(--muted); max-width: 620px; margin: 0 auto 24px; }
+
+    .search-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; display: grid; grid-template-columns: 2fr 1fr auto auto; gap: 10px;
+    }
+    .search-panel input, .search-panel select {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 13px; border-radius: 10px; font-size: 14px; outline: none;
+    }
+    .search-panel input:focus, .search-panel select:focus { border-color: var(--accent); }
+
+    .filter-chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 0 12px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      font-size: 13px; color: var(--muted); cursor: pointer; user-select: none;
+    }
+    .filter-chip input { accent-color: var(--accent); }
+
+    .alert {
+      margin-top: 16px; padding: 12px 16px; border-radius: 12px; font-size: 14px; display: none;
+    }
+    .alert.warn { display: block; background: var(--warn-bg); color: var(--warn-text); border: 1px solid rgba(245,158,11,0.35); }
+    .alert.err { display: block; background: var(--err-bg); color: var(--err-text); border: 1px solid rgba(239,68,68,0.35); }
+    .alert.ok { display: block; background: var(--ok-bg); color: var(--ok-text); border: 1px solid rgba(16,185,129,0.35); }
+
+    .stats-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 6px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat-val { font-size: 22px; font-weight: 800; }
+    .stat-lbl { font-size: 12px; color: var(--muted); }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px; margin: 20px 0 48px;
+    }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
-      display: flex; flex-direction: column; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
     }
-    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .card h3 { font-size: 18px; }
-    .badge {
-      background: var(--badge-bg); color: var(--badge-text); font-size: 12px; font-weight: 700;
-      padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .card-title { font-size: 18px; font-weight: 700; }
+    .badge-ver {
+      background: var(--ok-bg); color: var(--ok-text); border: 1px solid rgba(16,185,129,0.35);
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
     }
-    .meta { color: var(--muted); font-size: 13px; }
-    .score { font-weight: 700; color: #b45309; font-size: 14px; }
-    .status-banner {
-      background: #fef3c7; color: #92400e; padding: 10px 14px; border-radius: 10px;
-      font-size: 13px; margin-bottom: 16px; display: none;
+    .badge-unv {
+      background: rgba(148,163,184,0.12); color: var(--muted); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
     }
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
-      display: none; align-items: center; justify-content: center; padding: 20px;
+    .meta { font-size: 13px; color: var(--muted); }
+    .desc { font-size: 14px; color: #cbd5e1; }
+    .card-foot {
+      margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .score { font-weight: 800; font-size: 15px; color: #fbbf24; }
+    .card-actions { display: flex; gap: 8px; }
+
+    /* Detail view */
+    #detailView { display: none; padding: 28px 0 56px; }
+    .detail-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px;
+      margin-bottom: 20px;
+    }
+    .review-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin-top: 12px;
+    }
+
+    /* Modals */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 12, 0.72);
+      display: none; align-items: center; justify-content: center; padding: 18px; z-index: 50;
     }
     .modal {
-      background: #fff; border-radius: 14px; padding: 24px; width: 100%; max-width: 460px;
-      display: flex; flex-direction: column; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px;
     }
     .modal input, .modal select, .modal textarea {
-      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 10px; font-size: 14px; outline: none;
     }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
-    footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0 40px; }
+    .modal input:focus, .modal select:focus, .modal textarea:focus { border-color: var(--accent); }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+    footer { border-top: 1px solid var(--border); padding: 24px 0; text-align: center; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 760px) {
+      .search-panel { grid-template-columns: 1fr; }
+      .stats-strip { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="container nav">
-      <div class="logo">SHOPCHECK.GE</div>
-      <button onclick="openAddModal()">+ კომპანიის დამატება</button>
+      <div class="brand" onclick="showCatalog()">
+        <div class="brand-mark">S</div>
+        <div>
+          <span class="brand-title">SHOPCHECK.GE</span>
+          <span class="brand-sub">ნდობა, რომელიც მოწმდება</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="openAddModal()">+ კომპანიის დამატება</button>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="hero">
-      <h1>ნდობა, რომელიც მოწმდება</h1>
-      <p>შეამოწმე მაღაზია, სერვისი ან კომპანია მანამ, სანამ ფულს გადაიხდი</p>
-      <div class="search-box">
-        <input id="searchInput" type="text" placeholder="კომპანიის სახელი ან ვებსაიტი..." />
-        <select id="categorySelect">
+    <div id="globalAlert" class="alert"></div>
+
+    <!-- Catalog View -->
+    <section id="catalogView">
+      <div class="hero">
+        <h1>შეამოწმე კომპანია სანამ გადაიხდი</h1>
+        <p>მაღაზიები, რესტორნები, სერვისები და კომპანიები — მომხმარებელთა გამოცდილება და გადამოწმების სტატუსი</p>
+      </div>
+
+      <div class="search-panel">
+        <input id="qInput" type="text" placeholder="კომპანიის სახელი, საიტი ან აღწერა..." />
+        <select id="catSelect">
           <option value="">ყველა კატეგორია</option>
           <option value="მაღაზიები">მაღაზიები</option>
           <option value="რესტორნები">რესტორნები</option>
           <option value="სერვისები">სერვისები</option>
           <option value="კომპანიები">კომპანიები</option>
         </select>
-        <button onclick="loadBusinesses()">ძებნა</button>
+        <label class="filter-chip">
+          <input id="verifiedOnly" type="checkbox" onchange="loadBusinesses()" />
+          გადამოწმებული
+        </label>
+        <button class="btn" onclick="loadBusinesses()">ძებნა</button>
       </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div id="statTotal" class="stat-val">0</div>
+          <div class="stat-lbl">კომპანია ბაზაში</div>
+        </div>
+        <div class="stat-box">
+          <div id="statVerified" class="stat-val">0</div>
+          <div class="stat-lbl">გადამოწმებული პროფილი</div>
+        </div>
+        <div class="stat-box">
+          <div id="statReviews" class="stat-val">0</div>
+          <div class="stat-lbl">სულ მომხმარებლის შეფასება</div>
+        </div>
+      </div>
+
+      <div id="businessGrid" class="grid"></div>
     </section>
 
-    <div id="dbWarning" class="status-banner"></div>
-    <div id="businessList" class="grid"></div>
+    <!-- Business Detail View -->
+    <section id="detailView">
+      <div style="margin-bottom:14px;">
+        <button class="btn-ghost" onclick="showCatalog()">← უკან კატალოგში</button>
+      </div>
+      <div id="detailContent"></div>
+    </section>
   </main>
 
-  <!-- კომპანიის დამატების მოდალი -->
-  <div id="addModal" class="modal-backdrop">
+  <!-- Add Business Modal -->
+  <div id="addModal" class="backdrop">
     <div class="modal">
       <h3>ახალი კომპანიის დამატება</h3>
-      <input id="bName" type="text" placeholder="კომპანიის სახელი *" required />
+      <input id="bName" type="text" placeholder="კომპანიის სახელი *" />
       <select id="bCategory">
         <option value="მაღაზიები">მაღაზიები</option>
         <option value="რესტორნები">რესტორნები</option>
         <option value="სერვისები">სერვისები</option>
         <option value="კომპანიები">კომპანიები</option>
       </select>
-      <input id="bWebsite" type="text" placeholder="ვებსაიტი (მაგ. example.ge)" />
-      <textarea id="bDesc" rows="3" placeholder="მოკლე აღწერა"></textarea>
-      <div class="modal-actions">
-        <button class="btn-outline" onclick="closeAddModal()">გაუქმება</button>
-        <button onclick="addBusiness()">დამატება</button>
+      <input id="bWebsite" type="text" placeholder="ვებსაიტი (მაგ. shop.ge)" />
+      <input id="bPhone" type="text" placeholder="ტელეფონი (არასავალდებულო)" />
+      <textarea id="bDesc" rows="3" placeholder="მოკლე აღწერა / გამოცდილება"></textarea>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('addModal')">გაუქმება</button>
+        <button id="addBtn" class="btn" onclick="submitBusiness()">დამატება</button>
       </div>
     </div>
   </div>
 
-  <!-- შეფასების დამატების მოდალი -->
-  <div id="reviewModal" class="modal-backdrop">
+  <!-- Add Review Modal -->
+  <div id="reviewModal" class="backdrop">
     <div class="modal">
-      <h3 id="reviewTitle">შეფასების დამატება</h3>
+      <h3 id="reviewModalTitle">შეფასების დატოვება</h3>
       <input id="rAuthor" type="text" placeholder="თქვენი სახელი *" />
-      <select id="rRating">
-        <option value="5">5 / 5 — ძალიან კარგი</option>
-        <option value="4">4 / 5 — კარგი</option>
-        <option value="3">3 / 5 — ნორმალური</option>
-        <option value="2">2 / 5 — სუსტი</option>
-        <option value="1">1 / 5 — ცუდი</option>
+      <select id="rExp">
+        <option value="purchase">შენაძენი / ონლაინ შეკვეთა</option>
+        <option value="delivery">მიწოდება / კურიერი</option>
+        <option value="service">სერვისი / მომსახურება</option>
+        <option value="support">მხარდაჭერა / დაბრუნება</option>
       </select>
-      <textarea id="rComment" rows="3" placeholder="თქვენი გამოცდილება..."></textarea>
-      <div class="modal-actions">
-        <button class="btn-outline" onclick="closeReviewModal()">გაუქმება</button>
-        <button onclick="submitReview()">შეფასების გაგზავნა</button>
+      <select id="rRating">
+        <option value="5">5 / 5 — შესანიშნავი</option>
+        <option value="4">4 / 5 — კარგი</option>
+        <option value="3">3 / 5 — საშუალო</option>
+        <option value="2">2 / 5 — სუსტი</option>
+        <option value="1">1 / 5 — პრობლემური</option>
+      </select>
+      <textarea id="rComment" rows="3" placeholder="აღწერეთ თქვენი რეალური გამოცდილება..."></textarea>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('reviewModal')">გაუქმება</button>
+        <button class="btn" onclick="submitReview()">გამოქვეყნება</button>
       </div>
     </div>
   </div>
 
-  <footer>© 2026 SHOPCHECK.GE — Georgian Trust & Business Directory</footer>
+  <!-- Verification Request Modal -->
+  <div id="verifyModal" class="backdrop">
+    <div class="modal">
+      <h3 id="verifyModalTitle">პროფილის გადამოწმების მოთხოვნა</h3>
+      <p style="font-size:13px;color:var(--muted);">
+        გადამოწმებული სტატუსი ადასტურებს ბიზნესის რეალურ მონაცემებს და საკონტაქტო არხებს.
+      </p>
+      <input id="vName" type="text" placeholder="წარმომადგენლის სახელი *" />
+      <input id="vEmail" type="email" placeholder="საკონტაქტო ელფოსტა *" />
+      <input id="vReg" type="text" placeholder="საიდენტიფიკაციო / რეგისტრაციის მონაცემი" />
+      <textarea id="vNotes" rows="2" placeholder="დამატებითი ინფორმაცია"></textarea>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('verifyModal')">გაუქმება</button>
+        <button class="btn" onclick="submitVerifyRequest()">მოთხოვნის გაგზავნა</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    SHOPCHECK.GE — Georgian Trust & Business Directory
+  </footer>
 
   <script>
-    let currentBusinessId = null;
+    let activeBusinessId = null;
 
-    async function loadBusinesses() {
-      const q = document.getElementById('searchInput').value.trim();
-      const category = document.getElementById('categorySelect').value;
-      const params = new URLSearchParams();
-      if (q) params.append('q', q);
-      if (category) params.append('category', category);
-
-      const res = await fetch('/api/businesses?' + params.toString());
-      const json = await res.json();
-      const warn = document.getElementById('dbWarning');
-      if (json.note) {
-        warn.style.display = 'block';
-        warn.textContent = 'ყურადღება: PostgreSQL ბაზა ჯერ არ არის მიბმული Railway-ში (DATABASE_URL).';
-      } else {
-        warn.style.display = 'none';
-      }
-
-      const list = document.getElementById('businessList');
-      list.innerHTML = '';
-
-      if (!json.data || json.data.length === 0) {
-        list.innerHTML = '<p style="color:#64748b;grid-column:1/-1;text-align:center;">კომპანიები ჯერ არ არის დამატებული.</p>';
+    function setAlert(type, message) {
+      const el = document.getElementById('globalAlert');
+      if (!message) {
+        el.className = 'alert';
+        el.textContent = '';
         return;
       }
-
-      json.data.forEach(b => {
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.innerHTML = `
-          <div class="card-top">
-            <h3>${b.name}</h3>
-            ${b.verified ? '<span class="badge">გადამოწმებული</span>' : ''}
-          </div>
-          <div class="meta">${b.category}${b.website ? ' • ' + b.website : ''}</div>
-          <p style="font-size:14px;color:#334155;">${b.description || ''}</p>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px;">
-            <span class="score">★ ${b.trust_score || '0.0'}</span>
-            <button class="btn-outline" style="padding:6px 12px;font-size:13px;" onclick="openReviewModal(${b.id}, '${b.name.replace(/'/g, "\\'")}')">შეფასება</button>
-          </div>
-        `;
-        list.appendChild(card);
-      });
+      el.className = `alert ${type}`;
+      el.textContent = message;
     }
 
-    function openAddModal() { document.getElementById('addModal').style.display = 'flex'; }
-    function closeAddModal() { document.getElementById('addModal').style.display = 'none'; }
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
-    async function addBusiness() {
-      const name = document.getElementById('bName').value.trim();
-      const category = document.getElementById('bCategory').value;
-      const website = document.getElementById('bWebsite').value.trim();
-      const description = document.getElementById('bDesc').value.trim();
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-      if (!name) return alert('შეიყვანეთ კომპანიის სახელი');
+    function openAddModal() { openModal('addModal'); }
 
-      const res = await fetch('/api/businesses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, category, website, description }),
-      });
+    function openReviewModal(id, name) {
+      activeBusinessId = id;
+      document.getElementById('reviewModalTitle').textContent = `შეფასება: ${name}`;
+      openModal('reviewModal');
+    }
 
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || 'შეცდომა');
+    function openVerifyModal(id, name) {
+      activeBusinessId = id;
+      document.getElementById('verifyModalTitle').textContent = `ვერიფიკაციის მოთხოვნა: ${name}`;
+      openModal('verifyModal');
+    }
 
-      document.getElementById('bName').value = '';
-      document.getElementById('bWebsite').value = '';
-      document.getElementById('bDesc').value = '';
-      closeAddModal();
+    function showCatalog() {
+      document.getElementById('detailView').style.display = 'none';
+      document.getElementById('catalogView').style.display = 'block';
       loadBusinesses();
     }
 
-    function openReviewModal(id, name) {
-      currentBusinessId = id;
-      document.getElementById('reviewTitle').textContent = 'შეფასება: ' + name;
-      document.getElementById('reviewModal').style.display = 'flex';
+    async function loadBusinesses() {
+      const q = document.getElementById('qInput').value.trim();
+      const category = document.getElementById('catSelect').value;
+      const verifiedOnly = document.getElementById('verifiedOnly').checked;
+
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (category) params.set('category', category);
+      if (verifiedOnly) params.set('verifiedOnly', 'true');
+
+      try {
+        const res = await fetch('/api/businesses?' + params.toString());
+        const json = await res.json();
+
+        if (!res.ok) {
+          setAlert('err', json.error || 'მონაცემების ჩატვირთვა ვერ მოხერხდა.');
+          return;
+        }
+
+        if (json.note === 'DATABASE_URL not configured') {
+          setAlert('warn', 'PostgreSQL ბაზა Railway-ში ჯერ არ არის მიბმული (DATABASE_URL). დაამატე Postgres სერვისი და მიაბი DATABASE_URL.');
+        } else {
+          setAlert('', '');
+        }
+
+        const items = Array.isArray(json.data) ? json.data : [];
+        document.getElementById('statTotal').textContent = items.length;
+        document.getElementById('statVerified').textContent = items.filter(x => x.verified).length;
+        document.getElementById('statReviews').textContent = items.reduce((acc, x) => acc + (Number(x.reviews_count) || 0), 0);
+
+        const grid = document.getElementById('businessGrid');
+        if (items.length === 0) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:32px;">კომპანიები ჯერ არ არის დამატებული. დააჭირე „+ კომპანიის დამატება“.</div>';
+          return;
+        }
+
+        grid.innerHTML = items.map(b => `
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title">${escapeHtml(b.name)}</div>
+              ${b.verified
+                ? '<span class="badge-ver">✓ გადამოწმებული</span>'
+                : '<span class="badge-unv">არაგადამოწმებული</span>'}
+            </div>
+            <div class="meta">${escapeHtml(b.category)}${b.website ? ' • ' + escapeHtml(b.website) : ''}</div>
+            <p class="desc">${escapeHtml(b.description || 'აღწერა ჯერ დამატებული არ არის.')}</p>
+            <div class="card-foot">
+              <span class="score">★ ${escapeHtml(b.trust_score || '0.0')} <span style="color:var(--muted);font-weight:500;font-size:12px;">(${Number(b.reviews_count) || 0})</span></span>
+              <div class="card-actions">
+                <button class="btn-ghost" onclick="openBusinessDetail(${b.id})">დეტალები</button>
+                <button class="btn" style="padding:8px 12px;font-size:13px;" onclick="openReviewModal(${b.id}, '${escapeHtml(b.name).replace(/'/g, '&#39;')}')">შეფასება</button>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      } catch (err) {
+        setAlert('err', 'სერვერთან დაკავშირების შეცდომა.');
+      }
     }
-    function closeReviewModal() {
-      currentBusinessId = null;
-      document.getElementById('reviewModal').style.display = 'none';
+
+    async function submitBusiness() {
+      const btn = document.getElementById('addBtn');
+      const name = document.getElementById('bName').value.trim();
+      const category = document.getElementById('bCategory').value;
+      const website = document.getElementById('bWebsite').value.trim();
+      const phone = document.getElementById('bPhone').value.trim();
+      const description = document.getElementById('bDesc').value.trim();
+
+      if (!name) {
+        alert('შეიყვანეთ კომპანიის სახელი');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'იგზავნება...';
+
+      try {
+        const res = await fetch('/api/businesses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, category, website, phone, description }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'დამატება ვერ მოხერხდა');
+          return;
+        }
+
+        document.getElementById('bName').value = '';
+        document.getElementById('bWebsite').value = '';
+        document.getElementById('bPhone').value = '';
+        document.getElementById('bDesc').value = '';
+        closeModal('addModal');
+        setAlert('ok', `კომპანია „${name}“ დაემატა.`);
+        await loadBusinesses();
+      } catch (err) {
+        alert('ქსელის შეცდომა დამატებისას');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'დამატება';
+      }
     }
 
     async function submitReview() {
       const author_name = document.getElementById('rAuthor').value.trim();
+      const experience_type = document.getElementById('rExp').value;
       const rating = Number(document.getElementById('rRating').value);
       const comment = document.getElementById('rComment').value.trim();
 
-      if (!author_name) return alert('შეიყვანეთ თქვენი სახელი');
+      if (!author_name) {
+        alert('შეიყვანეთ თქვენი სახელი');
+        return;
+      }
 
-      const res = await fetch(`/api/businesses/${currentBusinessId}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author_name, rating, comment }),
-      });
+      try {
+        const res = await fetch(`/api/businesses/${activeBusinessId}/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ author_name, experience_type, rating, comment }),
+        });
 
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || 'შეცდომა');
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'შეფასება ვერ დაემატა');
+          return;
+        }
 
-      document.getElementById('rAuthor').value = '';
-      document.getElementById('rComment').value = '';
-      closeReviewModal();
-      loadBusinesses();
+        document.getElementById('rAuthor').value = '';
+        document.getElementById('rComment').value = '';
+        closeModal('reviewModal');
+
+        if (document.getElementById('detailView').style.display === 'block') {
+          await openBusinessDetail(activeBusinessId);
+        } else {
+          await loadBusinesses();
+        }
+      } catch (err) {
+        alert('ქსელის შეცდომა შეფასების გაგზავნისას');
+      }
     }
 
-    document.getElementById('searchInput').addEventListener('keydown', (e) => {
+    async function submitVerifyRequest() {
+      const contact_name = document.getElementById('vName').value.trim();
+      const contact_email = document.getElementById('vEmail').value.trim();
+      const tax_or_reg_info = document.getElementById('vReg').value.trim();
+      const notes = document.getElementById('vNotes').value.trim();
+
+      if (!contact_name || !contact_email) {
+        alert('შეიყვანეთ სახელი და ელფოსტა');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/businesses/${activeBusinessId}/verify-request`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact_name, contact_email, tax_or_reg_info, notes }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'მოთხოვნა ვერ გაიგზავნა');
+          return;
+        }
+
+        document.getElementById('vName').value = '';
+        document.getElementById('vEmail').value = '';
+        document.getElementById('vReg').value = '';
+        document.getElementById('vNotes').value = '';
+        closeModal('verifyModal');
+        setAlert('ok', 'ვერიფიკაციის მოთხოვნა მიღებულია.');
+      } catch (err) {
+        alert('ქსელის შეცდომა');
+      }
+    }
+
+    async function openBusinessDetail(id) {
+      try {
+        const res = await fetch(`/api/businesses/${id}`);
+        const json = await res.json();
+        if (!res.ok) {
+          setAlert('err', json.error || 'პროფილი ვერ მოიძებნა');
+          return;
+        }
+
+        const { business: b, reviews } = json;
+        document.getElementById('catalogView').style.display = 'none';
+        document.getElementById('detailView').style.display = 'block';
+
+        document.getElementById('detailContent').innerHTML = `
+          <div class="detail-box">
+            <div class="card-head" style="margin-bottom:10px;">
+              <div>
+                <h2 style="font-size:26px;">${escapeHtml(b.name)}</h2>
+                <div class="meta">${escapeHtml(b.category)}${b.website ? ' • ' + escapeHtml(b.website) : ''}${b.phone ? ' • ' + escapeHtml(b.phone) : ''}</div>
+              </div>
+              ${b.verified
+                ? '<span class="badge-ver">✓ გადამოწმებული</span>'
+                : '<span class="badge-unv">არაგადამოწმებული</span>'}
+            </div>
+            <p class="desc" style="margin:12px 0 18px;">${escapeHtml(b.description || 'აღწერა ჯერ არ არის დამატებული.')}</p>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+              <div class="score" style="font-size:18px;">★ ${escapeHtml(b.trust_score || '0.0')} <span style="color:var(--muted);font-size:13px;font-weight:500;">(${reviews.length} შეფასება)</span></div>
+              <div style="display:flex;gap:10px;">
+                <button class="btn-ghost" onclick="openVerifyModal(${b.id}, '${escapeHtml(b.name).replace(/'/g, '&#39;')}')">ვერიფიკაციის მოთხოვნა</button>
+                <button class="btn" onclick="openReviewModal(${b.id}, '${escapeHtml(b.name).replace(/'/g, '&#39;')}')">+ შეფასების დამატება</button>
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin-bottom:8px;">მომხმარებელთა გამოცდილება (${reviews.length})</h3>
+          ${reviews.length === 0
+            ? '<div class="review-item" style="color:var(--muted);">ამ კომპანიაზე ჯერ შეფასებები არ არის.</div>'
+            : reviews.map(r => `
+              <div class="review-item">
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                  <strong>${escapeHtml(r.author_name)}</strong>
+                  <span class="score">★ ${Number(r.rating)} / 5</span>
+                </div>
+                <div class="meta" style="margin-bottom:6px;">ტიპი: ${escapeHtml(r.experience_type || 'purchase')}</div>
+                <p class="desc">${escapeHtml(r.comment || '')}</p>
+              </div>
+            `).join('')}
+        `;
+      } catch (err) {
+        setAlert('err', 'პროფილის ჩატვირთვის შეცდომა.');
+      }
+    }
+
+    document.getElementById('qInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') loadBusinesses();
     });
 
