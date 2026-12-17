@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadData, validateData} from '../scripts/validate-data.mjs';
+
+test('data.json holds the cars and the Telegram channel', () => {
+  const d = loadData();
+  assert.equal(d.site.name, 'Авторынок'); assert.equal(d.site.operator, 'Нұрсұлтан Серіков'); assert.equal(d.site.email, 'autorinok@mail.ru');
+  assert.match(d.site.telegram, /^https:\/\/t\.me\/joinchat\//);
+  const car = d.listings.find(o => o.id === 'A-0001');
+  assert.equal(car.brand, 'Toyota'); assert.equal(car.year, 2019); assert.equal(car.priceKzt, 20500000); assert.equal(car.city, 'Шымкент');
+  assert.equal(car.photos.length, 5);
+  const camry = d.listings.find(o => o.id === 'A-0002');
+  const grandis = d.listings.find(o => o.id === 'A-0018');
+  assert.equal(grandis.body, 'Минивэн'); assert.equal(grandis.city, 'Кульсары');
+  const c4 = d.listings.find(o => o.id === 'A-0017');
+  assert.equal(c4.city, 'Кентау'); assert.match(c4.description, /2 300 000/);
+  const lx = d.listings.find(o => o.id === 'A-0016');
+  assert.equal(lx.priceKzt, 35500000); assert.equal(lx.mileage, 58000); assert.equal(lx.body, 'Внедорожник');
+  const e36 = d.listings.find(o => o.id === 'A-0015');
+  assert.equal(e36.city, 'Байконур'); assert.equal(e36.priceKzt, 1150000);
+  const w140 = d.listings.find(o => o.id === 'A-0014');
+  assert.equal(w140.priceKzt, 4300000); assert.match(w140.model, /Long/);
+  const w211 = d.listings.find(o => o.id === 'A-0013');
+  assert.equal(w211.city, 'Алматы'); assert.match(w211.minuses, /лобовое/);
+  const c45 = d.listings.find(o => o.id === 'A-0012');
+  assert.equal(c45.city, 'Караганда'); assert.equal(c45.priceKzt, 5950000);
+  const w124b = d.listings.find(o => o.id === 'A-0011');
+  assert.equal(w124b.city, 'Кызылорда'); assert.equal(w124b.priceKzt, 1500000);
+  const bmw = d.listings.find(o => o.id === 'A-0010');
+  assert.equal(bmw.city, 'Бурное'); assert.equal(bmw.priceKzt, 1200000);
+  const c50 = d.listings.find(o => o.id === 'A-0009');
+  assert.equal(c50.city, 'Актау'); assert.equal(c50.registration, 'AM'); assert.match(c50.minuses, /кондиционер/);
+  const coupe = d.listings.find(o => o.id === 'A-0008');
+  assert.equal(coupe.city, 'Арыс'); assert.equal(coupe.body, 'Купе');
+  const a6 = d.listings.find(o => o.id === 'A-0007');
+  assert.equal(a6.priceKzt, 2600000); assert.match(a6.drive, /quattro/);
+  const w124 = d.listings.find(o => o.id === 'A-0006');
+  assert.equal(w124.city, 'Астана'); assert.equal(w124.mileage, 300000);
+  const van = d.listings.find(o => o.id === 'A-0005');
+  assert.equal(van.body, 'Фургон'); assert.equal(van.registration, 'KG'); assert.equal(van.priceKzt, 4600000);
+  const rx330 = d.listings.find(o => o.id === 'A-0004');
+  assert.equal(rx330.priceKzt, 3780000); assert.equal(rx330.contactVia, 'messengers'); assert.equal(rx330.city, 'Кордай');
+  const lexus = d.listings.find(o => o.id === 'A-0003');
+  assert.equal(lexus.registration, 'AM'); assert.equal(lexus.city, 'Тараз');
+  assert.equal(camry.priceKzt, 10500000); assert.equal(camry.sellerPhone2, '+7 776 124 47 66');
+});
+
+test('validation explains mistakes in plain language', () => {
+  const d = structuredClone(loadData());
+  const base = d.listings.find(o => o.id === 'A-0001');
+  d.listings = [0, 1, 2, 3, 4].map(i => ({...base, id: `A-090${i}`}));
+  d.listings[0].city = 'Москва'; d.listings[1].year = 1800; d.listings[2].photos = ['../secret.sqlite']; d.listings[3].body = 'Танк'; d.listings[4].sellerPhone = '123';
+  d.site.bot = '@bad bot';
+  const e = validateData(d).join('\n');
+  assert.match(e, /city/); assert.match(e, /year/); assert.match(e, /images\//); assert.match(e, /body/); assert.match(e, /sellerPhone/); assert.match(e, /site\.bot/);
+});
