@@ -1,17 +1,23 @@
 {
-  "name": "avto-railway",
+  "name": "shopcheck-ge-backend",
   "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=24.13.0 <25"
-  },
+  "description": "Backend API for SHOPCHECK.GE - Georgian Trust & Business Directory",
+  "main": "server.js",
   "scripts": {
-    "start": "node cloud.mjs",
-    "dev": "node server.mjs",
-    "bot": "node bot/worker.mjs",
-    "build-pages": "node scripts/build-pages.mjs",
-    "check-data": "node scripts/validate-data.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "pg": "^8.12.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
   }
 }
